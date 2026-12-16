@@ -18,14 +18,44 @@ jobs:
           node-version: '22'
           architecture: 'x64'
 
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Find project and install dependencies
+        shell: pwsh
+        run: |
+          $projects = @(Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter package.json -Recurse -File | Where-Object {
+            $_.FullName -notmatch '[\\/](node_modules|\.next)[\\/]'
+          } | Where-Object {
+            $pkg = Get-Content $_.FullName -Raw | ConvertFrom-Json
+            $pkg.dependencies.next
+          })
 
-      - name: Archive dependencies
-        run: tar.exe -czf dependencies-windows.tar.gz node_modules
+          if ($projects.Count -ne 1) {
+            throw "Expected exactly one Next.js project."
+          }
+
+          Set-Location $projects[0].DirectoryName
+
+          Write-Host "Project directory:"
+          Get-Location
+
+          npm install --no-audit --no-fund
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          if (!(Test-Path "node_modules/.bin/next.cmd")) {
+            throw "Next.js installation failed."
+          }
+
+          tar.exe -czf "$env:GITHUB_WORKSPACE/dependencies-windows.tar.gz" node_modules package-lock.json
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: Upload dependencies
         uses: actions/upload-artifact@v4
         with:
           name: dependencies-windows
           path: dependencies-windows.tar.gz
+          if-no-files-found: error
