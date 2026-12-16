@@ -1,0 +1,31 @@
+
+name: Install Windows Dependencies
+
+on:
+  workflow_dispatch:
+
+jobs:
+  install:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          architecture: 'x64'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Archive dependencies
+        run: tar.exe -czf dependencies-windows.tar.gz node_modules
+
+      - name: Upload dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependencies-windows
+          path: dependencies-windows.tar.gz
